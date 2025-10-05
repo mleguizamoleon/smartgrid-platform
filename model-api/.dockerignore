@@ -1,0 +1,23 @@
+# Ignorar el entorno virtual de Python
+.venv
+venv
+env
+
+# Ignorar archivos de caché de Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Ignorar archivos de configuración de IDEs
+.vscode/
+.idea/
+
+# Ignorar archivos específicos de sistema operativo
+.DS_Store
+Thumbs.db
+
+# Ignorar archivos de dependencias locales (si los hubiera)
+/dist
+/build
+*.egg-info

@@ -1,0 +1,312 @@
+version: '3.7'
+
+volumes:
+  kafka_data:
+  influxdb_data:
+  minio_data:
+  mlruns:
+  prometheus_data:
+  grafana_data:
+  postgres_data:
+
+networks:
+  smartgrid_net:
+    driver: bridge
+
+services:
+  # -------------------- INFRAESTRUCTURA DE DATOS --------------------
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: smartgrid-zookeeper
+    networks:
+      - smartgrid_net
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    healthcheck:
+      test:
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: smartgrid-kafka
+    networks:
+      - smartgrid_net
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper:2181'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    healthcheck:
+      test:
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  influxdb:
+    image: influxdb:2.7
+    container_name: smartgrid-influxdb
+    networks:
+      - smartgrid_net
+    ports:
+      - "8086:8086"
+    volumes:
+      - influxdb_data:/var/lib/influxdb2
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: smartuser
+      DOCKER_INFLUXDB_INIT_PASSWORD: smartpassword
+      DOCKER_INFLUXDB_INIT_ORG: SmartGridOrg
+      DOCKER_INFLUXDB_INIT_BUCKET: smartgrid_bucket
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: SuperSecureToken
+    restart: on-failure
+    healthcheck:
+      test:
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres:
+    image: postgres:14-alpine
+    container_name: smartgrid-postgres
+    networks:
+      - smartgrid_net
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: grafana
+      POSTGRES_PASSWORD: smartpassword
+      POSTGRES_DB: grafana
+    restart: on-failure
+    healthcheck:
+      test:
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # -------------------- PLATAFORMA MLOPS --------------------
+  minio:
+    image: minio/minio:latest
+    container_name: smartgrid-minio
+    networks:
+      - smartgrid_net
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    restart: on-failure
+    healthcheck:
+      test:
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  create-minio-buckets:
+    image: minio/mc
+    container_name: smartgrid-minio-mc
+    networks:
+      - smartgrid_net
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      set -e;
+      /usr/bin/mc alias set myminio http://minio:9000 minioadmin minioadmin;
+      /usr/bin/mc mb myminio/mlflow-artifacts --ignore-existing;
+      exit 0;
+      "
+
+  mlflow:
+    build: ./mlflow
+    container_name: smartgrid-mlflow
+    networks:
+      - smartgrid_net
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlruns:/mlruns
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    depends_on:
+      create-minio-buckets:
+        condition: service_completed_successfully
+    restart: on-failure
+    healthcheck:
+      test:
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  training-pipeline:
+    build: ./training-pipeline
+    container_name: smartgrid-training-pipeline
+    networks:
+      - smartgrid_net
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    depends_on:
+      mlflow:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    command: ["python", "train_pipeline.py"]
+
+  # -------------------- MICROSERVICIOS DE LA APLICACIÓN --------------------
+  model-api:
+    build: ./model-api
+    container_name: smartgrid-model-api
+    networks:
+      - smartgrid_net
+    ports:
+      - "8000:8000"
+      - "8003:8001"
+    restart: always
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test:
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  data-ingestor:
+    build: ./data-ingestor
+    container_name: smartgrid-ingestor
+    networks:
+      - smartgrid_net
+    restart: always
+    environment:
+      KAFKA_BROKER: kafka:29092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8001:8001"
+
+  feature-engineering-service:
+    build: ./feature-engineering-service
+    container_name: smartgrid-feature-engineer
+    networks:
+      - smartgrid_net
+    restart: always
+    environment:
+      KAFKA_BROKER: kafka:29092
+      INFLUXDB_URL: http://influxdb:8086
+      INFLUXDB_TOKEN: SuperSecureToken
+      MODEL_API_URL: http://model-api:8000
+    depends_on:
+      kafka:
+        condition: service_healthy
+      influxdb:
+        condition: service_healthy
+      model-api:
+        condition: service_healthy
+    ports:
+      - "8002:8001"
+
+  alerts-notifications:
+    build: ./alerts-notifications
+    container_name: smartgrid-alerter
+    networks:
+      - smartgrid_net
+    restart: always
+    environment:
+      KAFKA_BROKER: kafka:29092
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
+    ports:
+      - "8004:8001"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  dashboard-app:
+    build: ./dashboard-app
+    container_name: smartgrid-dashboard
+    networks:
+      - smartgrid_net
+    ports:
+      - "8050:8050"
+    restart: always
+    environment:
+      INFLUXDB_URL: http://influxdb:8086
+      INFLUXDB_TOKEN: SuperSecureToken
+      MODEL_API_URL: http://model-api:8000
+    depends_on:
+      influxdb:
+        condition: service_healthy
+      model-api:
+        condition: service_healthy
+
+  # -------------------- PLATAFORMA DE MONITOREO --------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: smartgrid-prometheus
+    networks:
+      - smartgrid_net
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command: --config.file=/etc/prometheus/prometheus.yml
+    restart: on-failure
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    container_name: smartgrid-grafana
+    networks:
+      - smartgrid_net
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./config/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
+      - ./config/grafana/provisioning/dashboards:/etc/g rafana/provisioning/dashboards
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: smartadmin
+      GF_DATABASE_TYPE: postgres
+      GF_DATABASE_HOST: postgres:5432
+      GF_DATABASE_NAME: grafana
+      GF_DATABASE_USER: grafana
+      GF_DATABASE_PASSWORD: smartpassword
+      GF_DATABASE_SSL_MODE: disable
+    depends_on:
+      - prometheus
+      - postgres
+    restart: on-failure
+

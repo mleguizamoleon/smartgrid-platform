@@ -1,0 +1,197 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": 1,
+  "links":,
+  "panels": [
+    {
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "builder",
+          "expr": "sum(rate(api_request_latency_seconds_count[1m])) by (endpoint)",
+          "legendFormat": "{{endpoint}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model API: Tasa de Peticiones (req/s)",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "builder",
+          "expr": "sum(rate(api_request_latency_seconds_sum[1m])) by (endpoint) / sum(rate(api_request_latency_seconds_count[1m])) by (endpoint)",
+          "legendFormat": "{{endpoint}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Model API: Latencia Promedio (segundos)",
+      "type": "timeseries",
+      "unit": "s"
+    },
+    {
+      "gridPos": { "h": 7, "w": 6, "x": 0, "y": 7 },
+      "id": 3,
+      "options": {
+        "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "pluginVersion": "10.4.1",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "builder", "expr": "api_forecast_predictions_total", "legendFormat": "__auto", "range": true, "refId": "A"
+        }
+      ],
+      "title": "Pronósticos Generados",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 7, "w": 6, "x": 6, "y": 7 },
+      "id": 4,
+      "options": {
+        "colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "pluginVersion": "10.4.1",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "builder", "expr": "api_anomaly_checks_total", "legendFormat": "__auto", "range": true, "refId": "A"
+        }
+      ],
+      "title": "Chequeos de Anomalía",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 7, "w": 6, "x": 12, "y": 7 },
+      "id": 5,
+      "options": {
+        "colorMode": "value", "graphMode": "area", "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "pluginVersion": "10.4.1",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "builder", "expr": "sum(rate(alerter_alerts_sent_total{status=\"success\"}[5m]))", "legendFormat": "Éxito", "range": true, "refId": "A"
+        }
+      ],
+      "title": "Alertas Exitosas (tasa/5m)",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 14 },
+      "id": 7,
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true,
+        "sizing": "auto"
+      },
+      "pluginVersion": "10.4.1",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "builder",
+          "expr": "sum(rate(ingestor_errors_total[5m])) by (type)",
+          "legendFormat": "{{type}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Tasa de Errores de Ingesta por Tipo",
+      "type": "bargauge"
+    },
+    {
+      "gridPos": { "h": 7, "w": 6, "x": 18, "y": 7 },
+      "id": 8,
+      "options": {
+        "colorMode": "value", "graphMode": "area", "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "pluginVersion": "10.4.1",
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "editorMode": "builder", "expr": "sum(rate(alerter_alerts_sent_total{status=\"failed\"}[5m]))", "legendFormat": "Fallo", "range": true, "refId": "A"
+        }
+      ],
+      "title": "Alertas Fallidas (tasa/5m)",
+      "type": "stat"
+    },
+    {
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 21 },
+      "id": 6,
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" }, "editorMode": "builder",
+          "expr": "rate(ingestor_messages_produced_total[1m])", "legendFormat": "Data Ingestor (Producidos)", "range": true, "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" }, "editorMode": "builder",
+          "expr": "rate(feature_eng_messages_consumed_total[1m])", "legendFormat": "Feature Engineering (Consumidos)", "range": true, "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" }, "editorMode": "builder",
+          "expr": "rate(alerter_alerts_received_total[1m])",
+          "legendFormat": "Alerter (Recibidas)",
+          "range": true, "refId": "C"
+        }
+      ],
+      "title": "Rendimiento de Kafka (mensajes/s)",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags":,
+  "templating": { "list": },
+  "time": { "from": "now-15m", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Monitoreo Aplicación SmartGrid",
+  "version": 2
+}

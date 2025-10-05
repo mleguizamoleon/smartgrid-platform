@@ -1,0 +1,6 @@
+kafka-python==2.0.2
+influxdb-client==1.43.0
+prometheus-client==0.20.0
+requests==2.31.0
+pandas==2.2.3
+holidays==0.47

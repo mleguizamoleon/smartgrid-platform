@@ -1,0 +1,6 @@
+kafka-python==2.0.2
+pydataxm==0.3.15
+numpy==1.26.4
+prometheus-client==0.20.0
+requests==2.31.0
+pandas==2.2.3

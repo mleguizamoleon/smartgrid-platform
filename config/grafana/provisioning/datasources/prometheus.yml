@@ -1,0 +1,14 @@
+# apiVersion y datasources son los campos raíz requeridos por Grafana
+apiVersion: 1
+
+# Lista de fuentes de datos a provisionar
+datasources:
+  # Define una única fuente de datos
+  - name: Prometheus         # Nombre que aparecerá en la UI de Grafana
+    type: prometheus       # El tipo de base de datos
+    access: proxy          # Acceso a través del backend de Grafana (recomendado)
+    url: http://prometheus:9090 # URL del servicio de Prometheus, visible dentro de la red de Docker
+    isDefault: true        # Establece esta como la fuente de datos por defecto para nuevos paneles
+    editable: false        # Previene que los usuarios modifiquen esta configuración desde la UI
+    uid: prometheus        # UID fijo para ser referenciado por los dashboards.
+    version: 1             # Versión de la configuración de la fuente de datos

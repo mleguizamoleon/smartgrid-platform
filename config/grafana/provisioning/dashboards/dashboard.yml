@@ -1,0 +1,15 @@
+# apiVersion es requerido por Grafana
+apiVersion: 1
+
+# 'providers' define de dónde Grafana debe cargar los dashboards
+providers:
+  # Define un proveedor de dashboards
+  - name: 'default-dashboards'  # Un nombre para este proveedor
+    orgId: 1                    # ID de la organización (1 es la por defecto)
+    folder: ''                  # Carpeta dentro de la UI de Grafana donde se colocarán los dashboards (vacío para la raíz)
+    type: file                  # El tipo de proveedor es 'file', para leer desde el sistema de archivos
+    disableDeletion: false      # Permite que Grafana elimine dashboards si el archivo JSON se elimina
+    editable: true              # Permite que los dashboards se editen desde la UI
+    options:
+      # La ruta donde Grafana buscará los archivos .json de los dashboards dentro del contenedor
+      path: /etc/grafana/provisioning/dashboards
